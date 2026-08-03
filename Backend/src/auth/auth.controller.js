@@ -3,14 +3,14 @@ import { createAccessToken, createRefreshToken } from "./auth.utils.js"
 import userModel from "./user.model.js"
 import bcrypt from "bcrypt"
 
-
+//register controller
 const registerContoller = async (req,res)=>{
 
-const {email ,passwrd} = req.body
+const {name ,email ,password} = req.body
 
 try{
     //check email in db
-const isExists = await userModel.find(
+const isExists = await userModel.findOne(
     {
         email: email
     })
@@ -26,9 +26,9 @@ const isExists = await userModel.find(
 
     // create password hash
 
-    const paswordHash = await bcrypt.hash(passwrd ,10)
+    const passwordHash = await bcrypt.hash(password ,10)
 
-    if(!paswordHash){
+    if(!passwordHash){
         return res.status(500).json({
             message: "internal server error",
             success:false
@@ -39,8 +39,9 @@ const isExists = await userModel.find(
     //create user
 
     const user = userModel.create({
+        name:name,
         email:email,
-        passwordHash:paswordHash
+        passwordHash:passwordHash
     })
 
     if(user){
@@ -53,12 +54,14 @@ const isExists = await userModel.find(
 catch(error){
     res.status(400).json({
         message:"internal sevver error",
-        success:false
+        success:false,
+        error:error.message
     })
 }
 
 }
 
+//login controller
 const loginController = async (req,res)=>{
 
     try{
@@ -67,9 +70,9 @@ const loginController = async (req,res)=>{
 
         //check if user exit ar not
 
-        const user = await userModel.find({email:email})
+        const user = await userModel.findOne({email:email})
 
-        if(user){
+        if(!user){
             return res.status(400).json({
                 mesage:"user doesn't exits",
                 success:false
@@ -87,10 +90,19 @@ const loginController = async (req,res)=>{
             })
         }
 
-        //create jwt
-            const accessToken = await createAccessToken()
+       const isblacklisted = await redis.get(`blacklist:${user._id}`)
 
-            const refreshToken = await createRefreshToken()
+        if(isblacklisted){
+            return res.status(400).json({
+                message:"token is blacklisted",
+                success:false
+            })
+        }
+
+        //create jwt
+            const accessToken = await createAccessToken(user)
+
+            const refreshToken = await createRefreshToken(user)
 
 
         //resis set user
@@ -101,9 +113,9 @@ const loginController = async (req,res)=>{
 
         // give assess
 
-             res.staus(200).json({
-                mssage:"Login succcessfull",
-                succes:true,
+             res.status(200).json({
+                message:"Login succcessfull",
+                success:true,
                 accessToken : accessToken
              })
 
@@ -112,9 +124,52 @@ const loginController = async (req,res)=>{
     catch(error){
         res.status(500).json({
             message:"internal server error",
-            succes:false
+            success:false,
+            error:error.message
         })
+        console.log(error)
     }
 }
 
-export { registerContoller , loginController}
+//logout controller
+const logoutController = async (req,res)=>{
+    try{
+        const userId = req.userId
+        const authHeader = req.headers.authorization
+
+        if (!authHeader || !authHeader.startsWith("Bearer ")) {
+            return res.status(401).json({
+                message: "unauthorized",
+                success: false
+            })
+        }
+
+        const token = authHeader.split(" ")[1]
+
+        if (!token) {
+            return res.status(401).json({
+                message: "unauthorized",
+                success: false
+            })
+        }
+
+        await redis.del(`refresh:${userId}`)
+
+        await redis.set(`blacklist:${userId}`, token)
+
+        res.status(200).json({
+            message:"Logout successful",
+            success:true
+        })
+    }
+    catch(error){
+        res.status(500).json({
+            message:"internal server error",
+            success:false,
+            error:error.message
+        })
+        console.log(error)
+    }
+}
+
+export { registerContoller , loginController, logoutController}

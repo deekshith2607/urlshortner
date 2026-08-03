@@ -1,4 +1,4 @@
-import jwt, { JsonWebTokenError } from "jsonwebtoken"
+import jwt  from "jsonwebtoken"
 
 const createRefreshToken = (user) => {
   return jwt.sign(
