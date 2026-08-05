@@ -155,7 +155,7 @@ const logoutController = async (req,res)=>{
 
         await redis.del(`refresh:${userId}`)
 
-        await redis.set(`blacklist:${userId}`, token)
+        await redis.set(`blacklist:${userId}`, token , { expiresIn: "7d" })
 
         res.status(200).json({
             message:"Logout successful",
@@ -172,4 +172,44 @@ const logoutController = async (req,res)=>{
     }
 }
 
-export { registerContoller , loginController, logoutController}
+const refreshTokenController = async (req,res)=>{
+    try{
+        const userId = req.userId
+
+        const refreshToken = await redis.get(`refresh:${userId}`)
+
+        if(!refreshToken){
+            return res.status(401).json({
+                message:"unauthorized",
+                success:false
+            })
+        }
+
+        const newAccessToken = await createAccessToken({ _id: userId })
+        const newRefreshToken = await createRefreshToken({ _id: userId })
+
+      await  redis.set(`blacklist:${userId}`, refreshToken , { expiresIn: "7d" })
+
+      await  redis.del(`refresh:${userId}`)
+
+      await  redis.set(`refresh:${userId}`, newRefreshToken , { expiresIn: "7d" })
+
+
+
+        res.status(200).json({
+            message:"Access token refreshed successfully",
+            success:true,
+            accessToken:newAccessToken
+        })
+    }
+    catch(error){
+        res.status(500).json({
+            message:"internal server error",
+            success:false,  
+            error:error.message
+        })
+        console.log(error)
+    }
+}
+
+export { registerContoller , loginController, logoutController, refreshTokenController}
