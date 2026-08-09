@@ -14,6 +14,8 @@ export const register = async (data) => {
         const response = await api.post('/auth/register', data)
         return response.data
     } catch (error) {
+        console.log("REGISTER ERROR:", error.response?.data);
+        console.log("STATUS:", error.response?.status);
         throw error.response.data
     }
 }

@@ -32,27 +32,28 @@ const isExists = await userModel.findOne(
         return res.status(500).json({
             message: "internal server error",
             success:false
+            
 
         })
     }
 
     //create user
 
-    const user = userModel.create({
+    const user = await userModel.create({
         name:name,
         email:email,
         passwordHash:passwordHash
     })
 
     if(user){
-        res.status(201).json({
+        return res.status(201).json({
             message:"user created succesfully",
             success:true
         })
     }
 }
 catch(error){
-    res.status(400).json({
+    res.status(500).json({
         message:"internal sevver error",
         success:false,
         error:error.message

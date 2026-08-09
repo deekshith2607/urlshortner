@@ -1,6 +1,24 @@
 import axios from "axios"
 import { useAuth } from "../features/auth/context/AuthProvider";
 
+let accessToken = null
+let setTokenCallback = null
+let logoutCallback = null
+
+export const configApiJs = ({
+  getToken,
+  setToken,
+  logout,
+}) =>{
+
+  accessToken = getToken()
+ setTokenCallback = (token) => {
+        accessToken = token;
+        setToken(token);
+    };
+  logoutCallback = logout
+}
+
 const api = axios.create({
     baseURL:"http://localhost:3000/api",
     withCredentials:true,
@@ -11,11 +29,14 @@ const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
-  const token = useAuth()?.token; // Access the token from the auth context
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
+    if (accessToken) {
+
+        config.headers.Authorization =
+            `Bearer ${accessToken}`;
+
+    }
+
+    return config;
 });
 
 api.interceptors.response.use(
@@ -28,7 +49,7 @@ api.interceptors.response.use(
             const refreshResponse = await api.post('/auth/refresh');
             const newAccessToken = refreshResponse.data.accessToken;
 
-            useAuth().setToken(newAccessToken);
+          setTokenCallback(newAccessToken);
 
             originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
 
@@ -37,7 +58,7 @@ api.interceptors.response.use(
             
         } catch (refreshError) {
             console.error('Refresh token failed:', refreshError);
-            useAuth().logout();
+            logoutCallback();
             return Promise.reject(refreshError);
         }
     }
