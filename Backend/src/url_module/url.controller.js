@@ -125,4 +125,28 @@ const seeUrlInfo = async (req,res) =>{
     }
 }
 
-export {shortenUrl,redirectUrl,seeUrlInfo}
+
+const getAllUrl = async() => {
+
+   try{
+     const {userId} = req.body
+
+   const allUrls = await urlModel.find({ createdBy : userId})
+
+   res.status(200).json({
+    message:"Urls hetched..",
+    success:true,
+    data: allUrls
+   })
+
+   }
+   catch(error){
+    res.status(500).json({
+        message:"intenal server error",
+        succes:false
+    })
+   }
+
+
+}
+export {shortenUrl,redirectUrl,seeUrlInfo,getAllUrl}

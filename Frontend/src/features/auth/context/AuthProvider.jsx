@@ -22,11 +22,13 @@ const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     try {
       setloading(true);
+      seterror(null)
       const data = await api.post("/auth/login", { email, password });
       settoken(data.data.accessToken);
     } catch (error) {
-      seterror(error);
-      console.log(error);
+      seterror(error.data?.message ||
+            "Something went wrong");
+      
     } finally {
       setloading(false);
     }
@@ -35,6 +37,7 @@ const AuthProvider = ({ children }) => {
   const register = async (nameOrPayload, email, password) => {
     try {
       setloading(true);
+      seterror(null)
 
       const payload =
         typeof nameOrPayload === "object" &&
@@ -59,8 +62,7 @@ const AuthProvider = ({ children }) => {
 
       return response.data;
     } catch (error) {
-      console.log("STATUS:", error.response?.status);
-      console.log("BACKEND ERROR:", error.response?.data);
+     
       seterror(
         error.response?.data?.message || error.message || "Registration failed",
       );
@@ -72,10 +74,12 @@ const AuthProvider = ({ children }) => {
   const logout = async () => {
     try {
       setloading(true);
+      seterror(null)
       const data = await api.post("/auth/logout");
       settoken(null);
     } catch (error) {
-      seterror(error);
+      seterror(error.response?.data?.message ||
+            "Something went wrong");
     } finally {
       setloading(false);
     }
@@ -84,10 +88,12 @@ const AuthProvider = ({ children }) => {
   const refresh = async () => {
     try {
       setloading(true);
+      seterror(null)
       const data = await api.post("/auth/refresh-token");
       settoken(data.accessToken);
     } catch (error) {
-      seterror(error);
+      seterror(error.response?.data?.message ||
+            "Something went wrong");
     } finally {
       setloading(false);
     }
