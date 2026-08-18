@@ -1,216 +1,359 @@
-import redis from "../config/redis.js"
-import { createAccessToken, createRefreshToken } from "./auth.utils.js"
-import userModel from "./user.model.js"
-import bcrypt from "bcrypt"
+import redis from "../config/redis.js";
+import {
+  createAccessToken,
+  createRefreshToken,
+} from "./auth.utils.js";
+import userModel from "./user.model.js";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 
-//register controller
-const registerContoller = async (req,res)=>{
+// ===============================
+// REGISTER
+// ===============================
 
-const {name ,email ,password} = req.body
+const registerController = async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
 
-try{
-    //check email in db
-const isExists = await userModel.findOne(
-    {
-        email: email
-    })
-
-    if(isExists){
-        return res.status(400).json({
-            message: "user already exists",
-            success:false
-
-
-        })
+    // Check required fields
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        message: "All fields are required",
+        success: false,
+      });
     }
 
-    // create password hash
+    // Check if user already exists
+    const isExists = await userModel.findOne({ email });
 
-    const passwordHash = await bcrypt.hash(password ,10)
-
-    if(!passwordHash){
-        return res.status(500).json({
-            message: "internal server error",
-            success:false
-            
-
-        })
+    if (isExists) {
+      return res.status(400).json({
+        message: "User already exists",
+        success: false,
+      });
     }
 
-    //create user
+    // Hash password
+    const passwordHash = await bcrypt.hash(password, 10);
 
+    // Create user
     const user = await userModel.create({
-        name:name,
-        email:email,
-        passwordHash:passwordHash
-    })
+      name,
+      email,
+      passwordHash,
+    });
 
-    if(user){
-        return res.status(201).json({
-            message:"user created succesfully",
-            success:true
-        })
+    return res.status(201).json({
+      message: "User created successfully",
+      success: true,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+      },
+    });
+  } catch (error) {
+    console.error("Register error:", error);
+
+    return res.status(500).json({
+      message: "Internal server error",
+      success: false,
+    });
+  }
+};
+
+// ===============================
+// LOGIN
+// ===============================
+
+const loginController = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    // Check required fields
+    if (!email || !password) {
+      return res.status(400).json({
+        message: "Email and password are required",
+        success: false,
+      });
     }
-}
-catch(error){
-    res.status(500).json({
-        message:"internal sevver error",
-        success:false,
-        error:error.message
-    })
-}
 
-}
+    // Find user
+    const user = await userModel.findOne({ email });
 
-//login controller
-const loginController = async (req,res)=>{
-
-    try{
-
-        const {email ,password} = req.body
-
-        //check if user exit ar not
-
-        const user = await userModel.findOne({email:email})
-
-        if(!user){
-            return res.status(400).json({
-                mesage:"user doesn't exits",
-                success:false
-            })
-        }
-
-        //compare password
-
-        const isPasswordValid = await bcrypt.compare(password ,user.passwordHash)
-
-        if(!isPasswordValid){
-            return res.status(400).json({
-                message:"invalid password",
-                succes: false
-            })
-        }
-
-       const isblacklisted = await redis.get(`blacklist:${user._id}`)
-
-        if(isblacklisted){
-            return res.status(400).json({
-                message:"token is blacklisted",
-                success:false
-            })
-        }
-
-        //create jwt
-            const accessToken = await createAccessToken(user)
-
-            const refreshToken = await createRefreshToken(user)
-
-
-        //resis set user
-           await redis.set(
-                    `refresh:${user._id}`,
-                    refreshToken
-             );
-
-        // give assess
-
-             res.status(200).json({
-                message:"Login succcessfull",
-                success:true,
-                accessToken : accessToken
-             })
-
-
+    if (!user) {
+      return res.status(401).json({
+        message: "Invalid email or password",
+        success: false,
+      });
     }
-    catch(error){
-        res.status(500).json({
-            message:"internal server error",
-            success:false,
-            error:error.message
-        })
-        console.log(error)
+
+    // Compare password
+    const isPasswordValid = await bcrypt.compare(
+      password,
+      user.passwordHash
+    );
+
+    if (!isPasswordValid) {
+      return res.status(401).json({
+        message: "Invalid email or password",
+        success: false,
+      });
     }
-}
 
-//logout controller
-const logoutController = async (req,res)=>{
-    try{
-        const userId = req.userId
-        const authHeader = req.headers.authorization
+    // Create tokens
+    const accessToken = await createAccessToken(user);
+    const refreshToken = await createRefreshToken(user);
 
-        if (!authHeader || !authHeader.startsWith("Bearer ")) {
-            return res.status(401).json({
-                message: "unauthorized",
-                success: false
-            })
-        }
+    // Store refresh token in Redis
+    await redis.set(
+      `refresh:${user._id}`,
+      refreshToken,
+      {
+        EX: 7 * 24 * 60 * 60,
+      }
+    );
 
-        const token = authHeader.split(" ")[1]
+    // Store refresh token in HttpOnly cookie
+    res.cookie("refreshToken", refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
 
-        if (!token) {
-            return res.status(401).json({
-                message: "unauthorized",
-                success: false
-            })
-        }
+    // Send response
+    return res.status(200).json({
+      message: "Login successful",
+      success: true,
+      accessToken,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+      },
+    });
+  } catch (error) {
+    console.error("Login error:", error);
 
-        await redis.del(`refresh:${userId}`)
+    return res.status(500).json({
+      message: "Internal server error",
+      success: false,
+    });
+  }
+};
 
-        await redis.set(`blacklist:${userId}`, token , { expiresIn: "7d" })
+// ===============================
+// LOGOUT
+// ===============================
 
-        res.status(200).json({
-            message:"Logout successful",
-            success:true
-        })
+const logoutController = async (req, res) => {
+  try {
+    const userId = req.userId;
+
+    const authHeader = req.headers.authorization;
+
+    // Check Authorization header
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({
+        message: "Unauthorized",
+        success: false,
+      });
     }
-    catch(error){
-        res.status(500).json({
-            message:"internal server error",
-            success:false,
-            error:error.message
-        })
-        console.log(error)
+
+    // Extract access token
+    const accessToken = authHeader.split(" ")[1];
+
+    if (!accessToken) {
+      return res.status(401).json({
+        message: "Unauthorized",
+        success: false,
+      });
     }
-}
 
-const refreshTokenController = async (req,res)=>{
-    try{
-        const userId = req.userId
+    // Decode token to find remaining lifetime
+    const decoded = jwt.decode(accessToken);
 
-        const refreshToken = await redis.get(`refresh:${userId}`)
+    let expiresIn = 15 * 60;
 
-        if(!refreshToken){
-            return res.status(401).json({
-                message:"unauthorized",
-                success:false
-            })
-        }
+    if (decoded?.exp) {
+      const remainingTime = decoded.exp - Math.floor(Date.now() / 1000);
 
-        const newAccessToken = await createAccessToken({ _id: userId })
-        const newRefreshToken = await createRefreshToken({ _id: userId })
-
-      await  redis.set(`blacklist:${userId}`, refreshToken , { expiresIn: "7d" })
-
-      await  redis.del(`refresh:${userId}`)
-
-      await  redis.set(`refresh:${userId}`, newRefreshToken , { expiresIn: "7d" })
-
-
-
-        res.status(200).json({
-            message:"Access token refreshed successfully",
-            success:true,
-            accessToken:newAccessToken
-        })
+      if (remainingTime > 0) {
+        expiresIn = remainingTime;
+      }
     }
-    catch(error){
-        res.status(500).json({
-            message:"internal server error",
-            success:false,  
-            error:error.message
-        })
-        console.log(error)
-    }
-}
 
-export { registerContoller , loginController, logoutController, refreshTokenController}
+    // Delete refresh token from Redis
+    await redis.del(`refresh:${userId}`);
+
+    // Blacklist current access token
+    await redis.set(
+      `blacklist:access:${accessToken}`,
+      "true",
+      {
+        EX: expiresIn,
+      }
+    );
+
+    // Clear refresh token cookie
+    res.clearCookie("refreshToken", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+    });
+
+    return res.status(200).json({
+      message: "Logout successful",
+      success: true,
+    });
+  } catch (error) {
+    console.error("Logout error:", error);
+
+    return res.status(500).json({
+      message: "Internal server error",
+      success: false,
+    });
+  }
+};
+
+// ===============================
+// REFRESH TOKEN
+// ===============================
+
+const refreshTokenController = async (req, res) => {
+  try {
+    // Get refresh token from cookie
+    const refreshToken = req.cookies.refreshToken;
+
+    if (!refreshToken) {
+      return res.status(401).json({
+        message: "Refresh token missing",
+        success: false,
+      });
+    }
+
+    // ===============================
+    // 1. Verify refresh token
+    // ===============================
+
+    const tokenData = jwt.verify(
+      refreshToken,
+      process.env.REFRESH_TOKEN_SECRET
+    );
+
+    // ===============================
+    // 2. Get user ID
+    // ===============================
+
+    const userId = tokenData.id;
+
+    if (!userId) {
+      return res.status(401).json({
+        message: "Invalid refresh token",
+        success: false,
+      });
+    }
+
+    // ===============================
+    // 3. Get stored refresh token
+    // ===============================
+
+    const storedRefreshToken = await redis.get(
+      `refresh:${userId}`
+    );
+
+    if (!storedRefreshToken) {
+      return res.status(401).json({
+        message: "Refresh token expired or revoked",
+        success: false,
+      });
+    }
+
+    // ===============================
+    // 4. Compare refresh tokens
+    // ===============================
+
+    if (storedRefreshToken !== refreshToken) {
+      return res.status(401).json({
+        message: "Invalid refresh token",
+        success: false,
+      });
+    }
+
+    // ===============================
+    // 5. Create new tokens
+    // ===============================
+
+    const newAccessToken = await createAccessToken({
+      _id: userId,
+    });
+
+    const newRefreshToken = await createRefreshToken({
+      _id: userId,
+    });
+
+    // ===============================
+    // 6. Replace refresh token in Redis
+    // ===============================
+
+    await redis.set(
+      `refresh:${userId}`,
+      newRefreshToken,
+      {
+        EX: 7 * 24 * 60 * 60,
+      }
+    );
+
+    // ===============================
+    // 7. Replace refresh token cookie
+    // ===============================
+
+    res.cookie("refreshToken", newRefreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    // ===============================
+    // 8. Send new access token
+    // ===============================
+
+    return res.status(200).json({
+      message: "Access token refreshed successfully",
+      success: true,
+      accessToken: newAccessToken,
+    });
+  } catch (error) {
+    console.error("Refresh token error:", error);
+
+    // Refresh token expired
+    if (error.name === "TokenExpiredError") {
+      return res.status(401).json({
+        message: "Refresh token expired",
+        success: false,
+      });
+    }
+
+    // Invalid JWT
+    if (error.name === "JsonWebTokenError") {
+      return res.status(401).json({
+        message: "Invalid refresh token",
+        success: false,
+      });
+    }
+
+    return res.status(500).json({
+      message: "Internal server error",
+      success: false,
+    });
+  }
+};
+
+export {
+  registerController,
+  loginController,
+  logoutController,
+  refreshTokenController,
+};
