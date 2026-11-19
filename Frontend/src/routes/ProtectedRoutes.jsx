@@ -1,20 +1,16 @@
-import React, { useState } from 'react'
-
-
+import React from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../features/auth/context/AuthProvider";
 
 const ProtectedRoutes = ({ children }) => {
-  const { isAuthenticated, token ,authLoading } = useAuth();
-
-  console.log("Protected Route:", {
-    isAuthenticated,
-    token,
-  });
-
+  const { isAuthenticated, authLoading } = useAuth();
 
   if (authLoading) {
-    return <div>Checking authentication...</div>;
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-800 text-white" role="status">
+        Checking authentication...
+      </div>
+    );
   }
 
   if (!isAuthenticated) {

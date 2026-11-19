@@ -43,7 +43,13 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    if (error.response && error.response.status === 401 && !originalRequest._retry) {
+    const isRefreshRequest = originalRequest?.url?.endsWith("/auth/refresh");
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      !isRefreshRequest &&
+      !originalRequest._retry
+    ) {
       originalRequest._retry = true;
         try {
             const refreshResponse = await api.post('/auth/refresh');
@@ -58,7 +64,7 @@ api.interceptors.response.use(
             
         } catch (refreshError) {
             console.error('Refresh token failed:', refreshError);
-            logoutCallback();
+            // logoutCallback();
             return Promise.reject(refreshError);
         }
     }

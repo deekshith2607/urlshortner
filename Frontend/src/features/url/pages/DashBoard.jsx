@@ -1,24 +1,31 @@
-import React from 'react'
-import Nav from '../components/Nav'
-import CreateUrl from '../components/CreateUrl'
-import AllUrls from '../components/AllUrls'
+import React, { useState } from "react";
+import AllUrls from "../components/AllUrls";
+import CreateUrl from "../components/CreateUrl";
+import Details from "../components/Details";
+import Nav from "../components/Nav";
+import UrlProvider from "../context/UrlProvider";
 
-const DashBoard = () => {
+const DashboardContent = () => {
+  const [selectedUrl, setSelectedUrl] = useState(null);
+
   return (
-    <div className='min-h-screen w-screen bg-gray-800 p-10 font-mono flex flex-col items-center  gap-10'  >
-
-        {/* navbar */}
+    <main className="min-h-screen w-full bg-gray-800 p-4 font-mono sm:p-8 lg:p-10">
+      <div className="mx-auto flex max-w-7xl flex-col items-center gap-8">
         <Nav />
-
-        {/* create */}
-
         <CreateUrl />
+        <AllUrls onShowDetails={setSelectedUrl} />
+      </div>
+      {selectedUrl && (
+        <Details url={selectedUrl} onClose={() => setSelectedUrl(null)} />
+      )}
+    </main>
+  );
+};
 
-        {/* allUrls */}
+const DashBoard = () => (
+  <UrlProvider>
+    <DashboardContent />
+  </UrlProvider>
+);
 
-        <AllUrls />
-    </div>
-  )
-}
-
-export default DashBoard
+export default DashBoard;

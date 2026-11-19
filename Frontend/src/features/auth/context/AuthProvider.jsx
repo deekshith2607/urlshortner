@@ -22,7 +22,7 @@ const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
-  const [authLoading, setauthLoading] = useState(true)
+  const [authLoading, setauthLoading] = useState(true);
 
   // Keep the latest token available to Axios
   // without recreating interceptors.
@@ -32,28 +32,29 @@ const AuthProvider = ({ children }) => {
   // TOKEN STATE SYNC
   // =========================
 
-
   //Intial rrefresh
 
   useEffect(() => {
-  const checkAuth = async () => {
-    try {
-      const response = await api.post("/auth/refresh");
+    const checkAuth = async () => {
+      try {
+        const response = await api.post("/auth/refresh");
 
-      const newAccessToken = response.data.accessToken;
+        const newAccessToken = response.data.accessToken;
 
-      tokenRef.current = newAccessToken;
-      setToken(newAccessToken);
-    } catch (error) {
-      tokenRef.current = null;
-      setToken(null);
-    } finally {
-      setauthLoading(false);
-    }
-  };
+        tokenRef.current = newAccessToken;
 
-  checkAuth();
-}, []);
+        setToken(newAccessToken);
+      } catch (error) {
+        tokenRef.current = null;
+        setToken(null);
+        navigate("/login");
+      } finally {
+        setauthLoading(false);
+      }
+    };
+
+    checkAuth();
+  }, []);
   useEffect(() => {
     tokenRef.current = token;
   }, [token]);
@@ -75,10 +76,7 @@ const AuthProvider = ({ children }) => {
 
       navigate("/login");
     } catch (error) {
-      setError(
-        error.response?.data?.message ||
-          "Logout failed"
-      );
+      setError(error.response?.data?.message || "Logout failed");
     } finally {
       setLoading(false);
     }
@@ -135,9 +133,7 @@ const AuthProvider = ({ children }) => {
       return response.data;
     } catch (error) {
       const message =
-        error.response?.data?.message ||
-        error.message ||
-        "Login failed";
+        error.response?.data?.message || error.message || "Login failed";
 
       setError(message);
 
@@ -151,11 +147,7 @@ const AuthProvider = ({ children }) => {
   // REGISTER
   // =========================
 
-  const register = async (
-    nameOrPayload,
-    email,
-    password
-  ) => {
+  const register = async (nameOrPayload, email, password) => {
     try {
       setLoading(true);
       setError(null);
@@ -187,27 +179,18 @@ const AuthProvider = ({ children }) => {
         };
       }
 
-      const {
-        name,
-        email: userEmail,
-        password: userPassword,
-      } = payload;
+      const { name, email: userEmail, password: userPassword } = payload;
 
       // Validation
       if (!name || !userEmail || !userPassword) {
-        throw new Error(
-          "Name, email, and password are required"
-        );
+        throw new Error("Name, email, and password are required");
       }
 
-      const response = await api.post(
-        "/auth/register",
-        {
-          name,
-          email: userEmail,
-          password: userPassword,
-        }
-      );
+      const response = await api.post("/auth/register", {
+        name,
+        email: userEmail,
+        password: userPassword,
+      });
 
       console.log("Registration successful");
       console.log(response.data);
@@ -217,9 +200,7 @@ const AuthProvider = ({ children }) => {
       return response.data;
     } catch (error) {
       const message =
-        error.response?.data?.message ||
-        error.message ||
-        "Registration failed";
+        error.response?.data?.message || error.message || "Registration failed";
 
       setError(message);
 
@@ -238,17 +219,12 @@ const AuthProvider = ({ children }) => {
       setRefreshing(true);
       setError(null);
 
-      const response = await api.post(
-        "/auth/refresh"
-      );
+      const response = await api.post("/auth/refresh");
 
-      const newAccessToken =
-        response.data.accessToken;
+      const newAccessToken = response.data.accessToken;
 
       if (!newAccessToken) {
-        throw new Error(
-          "Access token not received"
-        );
+        throw new Error("Access token not received");
       }
 
       // Update immediately
@@ -300,11 +276,7 @@ const AuthProvider = ({ children }) => {
     setToken,
   };
 
-  return (
-    <authContext.Provider value={value}>
-      {children}
-    </authContext.Provider>
-  );
+  return <authContext.Provider value={value}>{children}</authContext.Provider>;
 };
 
 // =========================
@@ -315,9 +287,7 @@ export const useAuth = () => {
   const context = React.useContext(authContext);
 
   if (!context) {
-    throw new Error(
-      "useAuth must be used inside AuthProvider"
-    );
+    throw new Error("useAuth must be used inside AuthProvider");
   }
 
   return context;

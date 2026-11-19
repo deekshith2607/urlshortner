@@ -7,7 +7,7 @@ const authRoter = express.Router()
 authRoter.post("/auth/register",registerController)
 authRoter.post("/auth/login",loginController)
 authRoter.post("/auth/logout",checkToken, logoutController)
-authRoter.post("/auth/refresh",checkToken, refreshTokenController)
+authRoter.post("/auth/refresh", refreshTokenController)
 
 
 export default authRoter

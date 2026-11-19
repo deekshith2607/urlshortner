@@ -1,20 +1,62 @@
-import React from 'react'
+import React, { useState } from "react";
+import { useUrls } from "../context/useUrls";
 
 const CreateUrl = () => {
+  const [originalUrl, setOriginalUrl] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const { createUrl, error, setError } = useUrls();
+
+  const submitHandler = async (event) => {
+    event.preventDefault();
+    setSubmitting(true);
+
+    try {
+      await createUrl(originalUrl.trim());
+      setOriginalUrl("");
+    } catch {
+      // The provider exposes request failures to the form.
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
-    <div className='h-[60%] w-[70%] lg:p-10 p-5 rounded lg:rounded-2xl border border-blue-500 bg-gray-600 flex flex-col justify-evenly text-center gap-5 font-mono ' >
+    <section className="w-full max-w-3xl rounded-2xl border border-blue-500 bg-gray-600 p-5 text-center font-mono lg:p-10">
+      <h2 className="mb-5 text-2xl text-white lg:text-3xl">Create short URL</h2>
+      <form
+        className="flex flex-col items-center gap-4 rounded border border-white bg-gray-700 p-5 sm:flex-row"
+        onSubmit={submitHandler}
+      >
+        <label className="sr-only" htmlFor="original-url">
+          Original URL
+        </label>
+        <input
+          id="original-url"
+          type="url"
+          required
+          placeholder="https://example.com/your-long-url"
+          value={originalUrl}
+          onChange={(event) => {
+            setOriginalUrl(event.target.value);
+            if (error) setError("");
+          }}
+          className="w-full min-w-0 rounded-lg border-2 border-white bg-gray-800 p-3 text-white placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 lg:text-lg"
+        />
+        <button
+          type="submit"
+          disabled={submitting}
+          className="rounded bg-blue-500 px-5 py-3 font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {submitting ? "Creating..." : "Create"}
+        </button>
+      </form>
+      {error && (
+        <p className="mt-4 text-left text-sm text-red-200" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+};
 
-        <h2 className='lg:text-3xl text-white'>Create short url</h2>
-
-        <form className=' h-auto w-auto flex flex-col items-center justify-center p-5 gap-5 bg-gray-700 rounded border border-white'>
-            <input type="text" placeholder='Enter Original url' className='lg:p-5 p-3  lg:text-xl text-sm border-2 border-white text-white m-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500' />
-
-           < button className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 lg:text-xl text-sm rounded hover:shadow-lg transition duration-300 ease-in-out transform hover:-translate-y-1 hover:scale-105">Create</button>
-
-        </form>
-      
-    </div>
-  )
-}
-
-export default CreateUrl
+export default CreateUrl;

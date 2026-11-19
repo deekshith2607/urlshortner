@@ -1,8 +1,5 @@
 import redis from "../config/redis.js";
-import {
-  createAccessToken,
-  createRefreshToken,
-} from "./auth.utils.js";
+import { createAccessToken, createRefreshToken } from "./auth.utils.js";
 import userModel from "./user.model.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
@@ -89,10 +86,7 @@ const loginController = async (req, res) => {
     }
 
     // Compare password
-    const isPasswordValid = await bcrypt.compare(
-      password,
-      user.passwordHash
-    );
+    const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
 
     if (!isPasswordValid) {
       return res.status(401).json({
@@ -106,19 +100,14 @@ const loginController = async (req, res) => {
     const refreshToken = await createRefreshToken(user);
 
     // Store refresh token in Redis
-    await redis.set(
-      `refresh:${user._id}`,
-      refreshToken,
-      {
-        EX: 7 * 24 * 60 * 60,
-      }
-    );
+    await redis.set(`refresh:${user._id}`, refreshToken, {
+      EX: 7 * 24 * 60 * 60,
+    });
 
     // Store refresh token in HttpOnly cookie
     res.cookie("refreshToken", refreshToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
+     
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
@@ -188,13 +177,9 @@ const logoutController = async (req, res) => {
     await redis.del(`refresh:${userId}`);
 
     // Blacklist current access token
-    await redis.set(
-      `blacklist:access:${accessToken}`,
-      "true",
-      {
-        EX: expiresIn,
-      }
-    );
+    await redis.set(`blacklist:access:${accessToken}`, "true", {
+      EX: expiresIn,
+    });
 
     // Clear refresh token cookie
     res.clearCookie("refreshToken", {
@@ -225,12 +210,12 @@ const refreshTokenController = async (req, res) => {
   try {
     // Get refresh token from cookie
     const refreshToken = req.cookies.refreshToken;
-
     if (!refreshToken) {
       return res.status(401).json({
         message: "Refresh token missing",
         success: false,
       });
+      console.log("no refresh");
     }
 
     // ===============================
@@ -239,7 +224,7 @@ const refreshTokenController = async (req, res) => {
 
     const tokenData = jwt.verify(
       refreshToken,
-      process.env.REFRESH_TOKEN_SECRET
+      process.env.REFRESH_TOKEN_SECRET,
     );
 
     // ===============================
@@ -247,27 +232,27 @@ const refreshTokenController = async (req, res) => {
     // ===============================
 
     const userId = tokenData.id;
-
     if (!userId) {
       return res.status(401).json({
         message: "Invalid refresh token",
         success: false,
       });
+      console.log("im faluty");
+      
     }
 
     // ===============================
     // 3. Get stored refresh token
     // ===============================
 
-    const storedRefreshToken = await redis.get(
-      `refresh:${userId}`
-    );
+    const storedRefreshToken = await redis.get(`refresh:${userId}`);
 
     if (!storedRefreshToken) {
       return res.status(401).json({
         message: "Refresh token expired or revoked",
         success: false,
       });
+       console.log("immmmmmmm faluty");
     }
 
     // ===============================
@@ -279,6 +264,7 @@ const refreshTokenController = async (req, res) => {
         message: "Invalid refresh token",
         success: false,
       });
+       console.log("im falutyyyyyyyyyy");
     }
 
     // ===============================
@@ -297,13 +283,9 @@ const refreshTokenController = async (req, res) => {
     // 6. Replace refresh token in Redis
     // ===============================
 
-    await redis.set(
-      `refresh:${userId}`,
-      newRefreshToken,
-      {
-        EX: 7 * 24 * 60 * 60,
-      }
-    );
+    await redis.set(`refresh:${userId}`, newRefreshToken, {
+      EX: 7 * 24 * 60 * 60,
+    });
 
     // ===============================
     // 7. Replace refresh token cookie
@@ -326,7 +308,7 @@ const refreshTokenController = async (req, res) => {
       accessToken: newAccessToken,
     });
   } catch (error) {
-    console.error("Refresh token error:", error);
+    console.log("Refresh token error:", error);
 
     // Refresh token expired
     if (error.name === "TokenExpiredError") {

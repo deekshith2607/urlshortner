@@ -41,7 +41,7 @@ const Register = () => {
           </button>
 
 
-          <p className='text-sm text-gray'>Already signed in ? <Link to={"/login"} className='text-white hover:text-blue-300 hover:border-b  transition-all
+          <p className='text-xs text-gray'>Already signed in ? <Link to={"/login"} className='text-white hover:text-blue-300 hover:border-b  transition-all
         duration-200'>Login</Link></p>
 
 

@@ -29,7 +29,7 @@ const Login = () => {
           <button type="submit" className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 lg:text-xl text-sm rounded hover:shadow-lg transition duration-300 ease-in-out transform hover:-translate-y-1 hover:scale-105">
             Login
           </button>
-          <p className='text-sm'>Don't have Account ? <Link to={"/register"} className='text-white hover:text-blue-300 hover:border-b  transition-all
+          <p className='text-xs'>Don't have Account ? <Link to={"/register"} className='text-white hover:text-blue-300 hover:border-b  transition-all
         duration-200'>Register</Link></p>
 
              {error && (
