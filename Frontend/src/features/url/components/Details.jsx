@@ -52,7 +52,7 @@ const Details = ({ url, onClose }) => {
         ) : error ? (
           <p className="text-red-200" role="alert">{error}</p>
         ) : (
-          <dl className="flex flex-col gap-4 break-words">
+          <dl className="flex flex-col gap-4 wrap-break-words">
             <div>
               <dt className="font-semibold text-gray-300">Original URL</dt>
               <dd>
